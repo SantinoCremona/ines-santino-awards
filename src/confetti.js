@@ -1,5 +1,5 @@
 // Confeti dorado en canvas, sin dependencias.
-const COLORS = ['#d4af37', '#f6e3a1', '#fff8de', '#b8860b', '#ffffff', '#e9c46a', '#c9a227'];
+const COLORS = ['#ffffff', '#ffffff', '#dce6ff', '#8fb3ff', '#4f7dff', '#2a4fb8', '#b9ccff'];
 let canvas, ctx, parts = [], raf = null, rainUntil = 0;
 
 function ensure() {
