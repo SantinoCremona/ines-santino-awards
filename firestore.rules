@@ -1,0 +1,16 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Solo la colección de galas es accesible. Cualquier otra ruta queda bloqueada.
+    match /galas/{code} {
+      allow read: if true;
+      allow create, update: if code.size() >= 4 && code.size() <= 8
+                            && request.resource.data.keys().hasAll(['phase', 'index']);
+      allow delete: if false;
+      match /photos/{who} {
+        allow read: if true;
+        allow write: if who in ['ines', 'santino'];
+      }
+    }
+  }
+}

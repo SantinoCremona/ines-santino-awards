@@ -1,0 +1,12 @@
+import * as esbuild from 'esbuild';
+import fs from 'node:fs';
+const V = Date.now().toString(36);
+fs.rmSync('docs', { recursive: true, force: true });
+fs.mkdirSync('docs/icons', { recursive: true });
+await esbuild.build({ entryPoints: { app: 'src/app.js' }, bundle: true, minify: true, format: 'esm', target: ['es2020', 'safari15'], outdir: 'docs' });
+await esbuild.build({ entryPoints: { app: 'src/styles.css' }, bundle: true, minify: true, outdir: 'docs', loader: { '.woff2': 'file', '.woff': 'file' }, assetNames: 'fonts/[name]-[hash]' });
+for (const f of ['index.html', 'sw.js']) fs.writeFileSync('docs/' + f, fs.readFileSync('src/' + f, 'utf8').replaceAll('__V__', V));
+fs.copyFileSync('src/manifest.webmanifest', 'docs/manifest.webmanifest');
+for (const f of fs.readdirSync('src/icons')) fs.copyFileSync('src/icons/' + f, 'docs/icons/' + f);
+fs.writeFileSync('docs/.nojekyll', '');
+console.log('build ok', V);
