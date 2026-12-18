@@ -1,8 +1,8 @@
 const { chromium } = require('playwright');
 const SHOTS = '/tmp/claude-0/s/007245284580/scratchpad/shots/';
-const URL = 'http://localhost:5173/';
+const URL = process.env.BASE || 'http://localhost:5173/';
 const PROD = !!process.env.PROD; // contra el Firebase real
-const Q1 = PROD ? '?prod' : '', Q2 = PROD ? '&prod' : '';
+const Q1 = PROD && !process.env.BASE ? '?prod' : '', Q2 = PROD && !process.env.BASE ? '&prod' : '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let errors = [];
 function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  ✓', m); }
