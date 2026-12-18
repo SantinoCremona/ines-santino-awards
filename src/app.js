@@ -174,14 +174,14 @@ async function mutate(fn) {
     await runTransaction(db, async (tx) => {
       const ref = doc(db, 'galas', S.code);
       const snap = await tx.get(ref);
-      if (!snap.exists()) throw new Error('La gala no existe');
+      if (!snap.exists()) throw new Error('Esa gala no existe');
       const upd = fn(snap.data());
       if (upd) tx.update(ref, upd);
     });
     return true;
   } catch (e) {
     console.error(e);
-    toast(e.message && !e.code ? e.message : 'Error de conexión. Probá de nuevo.', 'err');
+    toast(e.message && !e.code ? e.message : 'Se cortó la conexión, probá de nuevo', 'err');
     return false;
   }
 }
@@ -215,7 +215,7 @@ async function createGala(me) {
     S.view = 'live';
     subscribe(code);
   } catch (e) {
-    console.error(e); toast('No se pudo crear la gala. Revisá la conexión.', 'err');
+    console.error(e); toast('No se pudo crear la gala, fijate el internet', 'err');
     btns.forEach((b) => (b.disabled = false));
   }
 }
@@ -224,7 +224,7 @@ async function pickIdentity(me) {
   const p = S.gala?.players?.[me];
   if (p && p.device !== deviceId) {
     const ok = await confirmDialog(`¿Sos ${PEOPLE[me].name}?`,
-      `${PEOPLE[me].name} ya ingresó desde otro dispositivo. Si sos vos (por ejemplo, cambiaste de navegador), continuá.`, `Sí, soy ${PEOPLE[me].name}`);
+      `${PEOPLE[me].name} ya entró desde otro celu. Si sos vos, dale nomás.`, `Sí, soy ${PEOPLE[me].name}`);
     if (!ok) return;
   }
   const done = await mutate(() => ({ [`players.${me}`]: { device: deviceId, at: serverTimestamp() } }));
@@ -234,21 +234,21 @@ async function pickIdentity(me) {
 
 async function castVote(choice) {
   const i = S.gala.index;
-  const ok = await confirmDialog('Confirmar voto',
-    `Votás a ${PEOPLE[choice].name} en "${CATS[i].name}". Una vez emitido, el voto no se puede cambiar.`, `Votar a ${PEOPLE[choice].name}`);
+  const ok = await confirmDialog(`¿Va ${PEOPLE[choice].name}?`,
+    `Tu voto para "${CATS[i].name}". Ojo que después no se puede cambiar.`, `Sí, ${PEOPLE[choice].name}`);
   if (!ok) return;
   const done = await mutate((g) => {
-    if (g.phase !== 'voting' || g.index !== i) throw new Error('La votación de esta categoría ya no está abierta.');
-    if (g.results?.[ck(i)]?.votes?.[S.me]) throw new Error('Ya votaste en esta categoría.');
+    if (g.phase !== 'voting' || g.index !== i) throw new Error('Uh, esta votación ya se cerró');
+    if (g.results?.[ck(i)]?.votes?.[S.me]) throw new Error('Ya votaste acá, no te hagas el vivo');
     return { [`results.${ck(i)}.votes.${S.me}`]: choice };
   });
-  if (done) { toast('Voto registrado', 'ok'); navigator.vibrate?.(30); }
+  if (done) { toast('Voto adentro', 'ok'); navigator.vibrate?.(30); }
 }
 
 const closeVoting = () => mutate((g) => {
   const i = g.index; const v = g.results?.[ck(i)]?.votes || {};
-  if (g.phase !== 'voting') throw new Error('La votación no está abierta.');
-  if (!v.ines || !v.santino) throw new Error('Todavía falta que voten los dos.');
+  if (g.phase !== 'voting') throw new Error('La votación no está abierta');
+  if (!v.ines || !v.santino) throw new Error('Todavía falta que voten los dos');
   if (v.ines === v.santino) {
     return { phase: 'ready', [`results.${ck(i)}.winner`]: v.ines, [`results.${ck(i)}.method`]: 'votes' };
   }
@@ -256,8 +256,8 @@ const closeVoting = () => mutate((g) => {
 });
 
 const submitVerdict = (winner, justification) => mutate((g) => {
-  if (g.phase !== 'tie') throw new Error('No hay un empate pendiente.');
-  if (!IDS.includes(winner)) throw new Error('Elegí un ganador.');
+  if (g.phase !== 'tie') throw new Error('No hay ningún empate para resolver');
+  if (!IDS.includes(winner)) throw new Error('Elegí quién gana');
   return {
     phase: 'ready',
     [`results.${ck(g.index)}.winner`]: winner,
@@ -267,7 +267,7 @@ const submitVerdict = (winner, justification) => mutate((g) => {
 });
 
 const revealWinner = () => mutate((g) => {
-  if (g.phase !== 'ready') throw new Error('Todavía no se puede revelar.');
+  if (g.phase !== 'ready') throw new Error('Todavía no se puede revelar');
   const rev = (g.rev || 0) + 1;
   return {
     phase: 'revealed', rev, revealAt: serverTimestamp(),
@@ -278,13 +278,13 @@ const revealWinner = () => mutate((g) => {
 const firstPending = (g) => { for (let i = 0; i < N; i++) if (!g.results?.[ck(i)]?.revealed) return i; return -1; };
 
 const startGala = () => mutate((g) => {
-  if (g.phase !== 'lobby') throw new Error('La gala ya empezó.');
+  if (g.phase !== 'lobby') throw new Error('La gala ya arrancó');
   const i = firstPending(g);
   return i < 0 ? { phase: 'final' } : { phase: 'voting', index: i };
 });
 
 const nextCategory = () => mutate((g) => {
-  if (g.phase !== 'revealed') throw new Error('Primero hay que revelar al ganador.');
+  if (g.phase !== 'revealed') throw new Error('Primero hay que revelar quién ganó');
   const i = firstPending(g);
   return i < 0 ? { phase: 'final' } : { phase: 'voting', index: i };
 });
@@ -310,11 +310,11 @@ async function compressImage(file) {
 
 async function uploadPhoto(id, file) {
   try {
-    toast('Subiendo foto…');
+    toast('Subiendo la foto…');
     const data = await compressImage(file);
     await setDoc(doc(db, 'galas', 'FOTOS', 'photos', id), { data, at: serverTimestamp() });
-    toast('Foto actualizada', 'ok');
-  } catch (e) { console.error(e); toast('No se pudo cargar la foto. Probá con otra imagen.', 'err'); }
+    toast('Listo, foto cambiada', 'ok');
+  } catch (e) { console.error(e); toast('No se pudo subir, probá con otra foto', 'err'); }
 }
 
 /* ───────────────────────── Desempate: contexto para Claude ───────────────────────── */
@@ -424,10 +424,10 @@ function closeReveal() {
 function resultBadge(i) {
   const r = res(i); const v = r.votes || {};
   if (r.method === 'jury') {
-    return `<div class="score"><div class="score-big">1 – 1</div><div class="score-sub">Empate · Desempate del Jurado Supremo (Claude)</div>
+    return `<div class="score"><div class="score-big">1 – 1</div><div class="score-sub">Empate · Desempató Claude</div>
       <div class="score-votes">Inés votó a ${PEOPLE[v.ines]?.name ?? '—'} · Santino votó a ${PEOPLE[v.santino]?.name ?? '—'}</div></div>`;
   }
-  return `<div class="score"><div class="score-big">2 – 0</div><div class="score-sub">Votación unánime</div></div>`;
+  return `<div class="score"><div class="score-big">2 – 0</div><div class="score-sub">Los dos votaron igual</div></div>`;
 }
 
 /* ───────────────────────── Render ───────────────────────── */
@@ -442,9 +442,9 @@ function render(force = false) {
   let html;
   if (!db) html = viewSetup();
   else if (!S.code) html = viewHome();
-  else if (S.connError) html = viewMessage('Sin conexión', 'No pudimos conectarnos con la gala. Revisá tu conexión a internet.', true);
-  else if (S.loading) html = viewMessage('Cargando la gala…', '', false, true);
-  else if (S.notFound) html = viewMessage('Gala no encontrada', `No existe una gala con el código ${esc(S.code)}.`, true);
+  else if (S.connError) html = viewMessage('Sin conexión', 'No pudimos conectarnos. Fijate el internet.', true);
+  else if (S.loading) html = viewMessage('Cargando…', '', false, true);
+  else if (S.notFound) html = viewMessage('No encontramos esa gala', `No hay ninguna gala con el código ${esc(S.code)}. Fijate si está bien escrito.`, true);
   else if (S.view === 'pick' || !S.me) html = viewPick();
   else if (S.view === 'history') html = shell(viewHistory());
   else if (S.view === 'photos') html = shell(viewPhotos());
@@ -470,13 +470,13 @@ function brand(size = '') {
 
 function viewSetup() {
   return `<div class="center-screen">${brand('lg')}<div class="card"><h3>Falta configurar Firebase</h3>
-  <p class="muted">Completá <code>src/config.js</code> con los datos de tu proyecto de Firebase y volvé a publicar.</p></div></div>`;
+  <p class="muted">Falta completar <code>src/config.js</code> con los datos de Firebase.</p></div></div>`;
 }
 
 function viewMessage(title, text, retry, spinner) {
   return `<div class="center-screen">${brand()}<div class="card center">
     ${spinner ? '<div class="spinner"></div>' : ''}<h3>${esc(title)}</h3>${text ? `<p class="muted">${text}</p>` : ''}
-    ${retry ? `<div class="stack"><button class="btn gold" data-act="retry">Reintentar</button><button class="btn ghost" data-act="go-home">Ir al inicio</button></div>` : ''}
+    ${retry ? `<div class="stack"><button class="btn gold" data-act="retry">Probar de nuevo</button><button class="btn ghost" data-act="go-home">Volver al inicio</button></div>` : ''}
   </div></div>`;
 }
 
@@ -485,32 +485,32 @@ function viewHome() {
   const step = drafts._homeStep || 'menu';
   if (step === 'create') {
     return `<div class="center-screen">${brand()}<div class="card">
-      <h3 class="center">¿Quién sos?</h3><p class="muted center">Quien crea la gala queda como administrador de la ceremonia.</p>
+      <h3 class="center">¿Quién sos?</h3><p class="muted center">El que crea la gala es el que maneja la ceremonia.</p>
       <div class="pick-grid">${IDS.map((id) => `<button class="pick" data-act="create-as" data-id="${id}">${photoHTML(id, 'ph-md')}<span>${PEOPLE[id].name}</span></button>`).join('')}</div>
       <button class="btn ghost" data-act="home-back">Volver</button></div></div>`;
   }
   if (step === 'join') {
     return `<div class="center-screen">${brand()}<div class="card">
-      <h3 class="center">Unirme a la gala</h3><p class="muted center">Ingresá el código de acceso de 5 caracteres.</p>
+      <h3 class="center">Entrar a la gala</h3><p class="muted center">Poné el código de 5 letras que te pasaron.</p>
       <input class="code-input" data-draft="joincode" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC12">
       <button class="btn gold" data-act="join">Entrar</button><button class="btn ghost" data-act="home-back">Volver</button></div></div>`;
   }
   return `<div class="center-screen home">
     ${brand('lg')}
-    <p class="tagline">La noche más esperada del año.<br>${N} categorías. 2 nominados. 1 jurado supremo.</p>
+    <p class="tagline">La noche más esperada del año.<br>${N} premios, 2 nominados y Claude de jurado.</p>
     <div class="stack">
-      ${last ? `<button class="btn gold" data-act="continue" data-code="${esc(last)}">Continuar gala ${esc(last)}</button>` : ''}
-      <button class="btn ${last ? 'outline' : 'gold'}" data-act="home-create">Crear nueva gala</button>
-      <button class="btn outline" data-act="home-join">Unirme con un código</button>
+      ${last ? `<button class="btn gold" data-act="continue" data-code="${esc(last)}">Volver a la gala ${esc(last)}</button>` : ''}
+      <button class="btn ${last ? 'outline' : 'gold'}" data-act="home-create">Armar una gala nueva</button>
+      <button class="btn outline" data-act="home-join">Tengo un código</button>
     </div></div>`;
 }
 
 function viewPick() {
   return `<div class="center-screen">${brand()}<div class="card">
     <div class="chip-code">Gala ${esc(S.code)}</div>
-    <h3 class="center">¿Quién sos?</h3><p class="muted center">Elegí tu nombre para entrar a la ceremonia.</p>
+    <h3 class="center">¿Quién sos?</h3><p class="muted center">Elegí tu nombre y entrás.</p>
     <div class="pick-grid">${IDS.map((id) => `<button class="pick" data-act="pick" data-id="${id}">${photoHTML(id, 'ph-md')}<span>${PEOPLE[id].name}</span>
-      ${S.gala?.players?.[id] ? '<small>ya ingresó</small>' : '<small>&nbsp;</small>'}</button>`).join('')}</div>
+      ${S.gala?.players?.[id] ? '<small>ya entró</small>' : '<small>&nbsp;</small>'}</button>`).join('')}</div>
   </div></div>`;
 }
 
@@ -542,14 +542,14 @@ function viewLive() {
     const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
     const both = IDS.every((id) => g.players?.[id]);
     return `<section class="lobby">
-      <div class="eyebrow">SALA DE ESPERA</div><h1 class="title">La alfombra roja está lista</h1>
+      <div class="eyebrow">SALA DE ESPERA</div><h1 class="title">Todo listo para arrancar</h1>
       <div class="qr-card"><div class="qr">${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true })}</div>
-        <div class="code-big">${esc(S.code)}</div><div class="muted small">Código de acceso</div>
-        <div class="row"><button class="btn outline sm" data-act="share" data-link="${esc(link)}">Compartir link</button><button class="btn outline sm" data-act="copy" data-text="${esc(link)}">Copiar link</button></div></div>
-      <div class="vstatus">${IDS.map((id) => `<div class="vs ${g.players?.[id] ? 'yes' : ''}">${photoHTML(id, 'ph-xs')}<div><b>${PEOPLE[id].name}</b><span>${g.players?.[id] ? 'Conectado' : 'Esperando…'}</span></div></div>`).join('')}</div>
-      ${admin ? `<button class="btn gold xl" data-act="start">${both ? 'Iniciar la gala' : 'Iniciar la gala igualmente'}</button>${both ? '' : '<p class="muted small center">Esperá a que la otra persona escanee el QR o ingrese el código.</p>'}`
-        : '<p class="muted center">Esperando a que el administrador inicie la ceremonia…</p>'}
-      <p class="muted small center">Las fotos de los nominados se cambian desde la pestaña Fotos.</p>
+        <div class="code-big">${esc(S.code)}</div><div class="muted small">Código para entrar</div>
+        <div class="row"><button class="btn outline sm" data-act="share" data-link="${esc(link)}">Mandar link</button><button class="btn outline sm" data-act="copy" data-text="${esc(link)}">Copiar link</button></div></div>
+      <div class="vstatus">${IDS.map((id) => `<div class="vs ${g.players?.[id] ? 'yes' : ''}">${photoHTML(id, 'ph-xs')}<div><b>${PEOPLE[id].name}</b><span>${g.players?.[id] ? 'Adentro' : 'Esperando…'}</span></div></div>`).join('')}</div>
+      ${admin ? `<button class="btn gold xl" data-act="start">${both ? 'Arrancar la gala' : 'Arrancar igual'}</button>${both ? '' : '<p class="muted small center">Esperá a que el otro escanee el QR o ponga el código.</p>'}`
+        : '<p class="muted center">Esperando que arranque la gala…</p>'}
+      <p class="muted small center">Las fotos se cambian desde la pestaña Fotos.</p>
     </section>`;
   }
 
@@ -559,14 +559,14 @@ function viewLive() {
     const mine = v[S.me];
     const both = v.ines && v.santino;
     return `<section>${head}
-      ${mine ? `<div class="voted-card"><div class="big-check">✓</div><h3>Tu voto fue registrado</h3>
-          <p class="muted">${both ? 'Los dos ya votaron. El ganador se revelará cuando el administrador cierre la votación.' : `Esperando el voto de ${PEOPLE[other(S.me)].name}…`}</p></div>`
-        : `<p class="vote-q">¿Quién merece este premio?</p>
+      ${mine ? `<div class="voted-card"><div class="big-check">✓</div><h3>Voto adentro</h3>
+          <p class="muted">${both ? 'Ya votaron los dos. Ahora a esperar que se cierre la votación.' : `Esperando que vote ${PEOPLE[other(S.me)].name}…`}</p></div>`
+        : `<p class="vote-q">¿Quién se lo lleva?</p>
           <div class="nominees">${IDS.map((id) => `<button class="nominee" data-act="vote" data-id="${id}">${photoHTML(id, 'ph-lg')}<span class="nom-name">${PEOPLE[id].name}</span><span class="nom-cta">Votar</span></button>`).join('')}</div>`}
       ${voteStatus(i)}
-      ${admin ? `<div class="admin-box"><div class="lbl">Administrador</div>
+      ${admin ? `<div class="admin-box"><div class="lbl">Solo vos ves esto</div>
         <button class="btn gold" data-act="close" ${both ? '' : 'disabled'}>Cerrar votación</button>
-        ${both ? '' : '<p class="muted small">Se habilita cuando votaron los dos.</p>'}</div>` : ''}
+        ${both ? '' : '<p class="muted small">Se activa cuando voten los dos.</p>'}</div>` : ''}
     </section>`;
   }
 
@@ -574,33 +574,33 @@ function viewLive() {
     return `<section class="tie">${head}
       <div class="tie-banner"><div class="tie-score">1 – 1</div><h2>¡TENEMOS UN EMPATE!</h2><p>El jurado supremo deberá decidir…</p></div>
       <div class="tie-grid">
-        <div class="tie-item"><span class="lbl">Categoría empatada</span><b>#${i + 1} · ${esc(c.name)}</b></div>
-        <div class="tie-item"><span class="lbl">Voto de Inés</span><b>${PEOPLE[v.ines]?.name}</b></div>
-        <div class="tie-item"><span class="lbl">Voto de Santino</span><b>${PEOPLE[v.santino]?.name}</b></div>
+        <div class="tie-item"><span class="lbl">Categoría</span><b>#${i + 1} · ${esc(c.name)}</b></div>
+        <div class="tie-item"><span class="lbl">Inés votó a</span><b>${PEOPLE[v.ines]?.name}</b></div>
+        <div class="tie-item"><span class="lbl">Santino votó a</span><b>${PEOPLE[v.santino]?.name}</b></div>
         <div class="tie-item"><span class="lbl">Resultado</span><b>1 – 1</b></div>
       </div>
-      <button class="btn gold" data-act="copy-tie">Copiar contexto del desempate</button>
-      <details class="howto"><summary>¿Cómo se resuelve?</summary><ol>
-        <li>Tocá <b>Copiar contexto del desempate</b>.</li>
-        <li>Abrí una conversación con Claude y adjuntá el chat de WhatsApp exportado (en WhatsApp: abrí el chat → menú ⋮ o nombre del contacto → <i>Más</i> → <i>Exportar chat</i> → <i>Sin archivos</i>).</li>
-        <li>Pegá el contexto copiado y enviá. Si ya subiste el chat antes en esa conversación, alcanza con pegar el contexto.</li>
-        <li>El administrador carga el veredicto acá abajo (podés pegar la respuesta completa de Claude y se completa sola).</li></ol></details>
-      ${admin ? `<div class="admin-box"><div class="lbl">Fallo del Jurado Supremo</div>
-        <textarea data-draft="paste${i}" class="ta" rows="3" placeholder="(Opcional) Pegá acá la respuesta completa de Claude para completar automáticamente"></textarea>
+      <button class="btn gold" data-act="copy-tie">Copiar para mandarle a Claude</button>
+      <details class="howto"><summary>¿Cómo se desempata?</summary><ol>
+        <li>Tocá <b>Copiar para mandarle a Claude</b>.</li>
+        <li>Abrí un chat con Claude y subí la conversación de WhatsApp exportada (en WhatsApp: entrás al chat → ⋮ o el nombre → <i>Más</i> → <i>Exportar chat</i> → <i>Sin archivos</i>).</li>
+        <li>Pegá lo que copiaste y mandalo. Si ya subiste el chat antes, con pegar alcanza.</li>
+        <li>Pegá la respuesta de Claude acá abajo y se completa sola.</li></ol></details>
+      ${admin ? `<div class="admin-box"><div class="lbl">Lo que dijo el jurado</div>
+        <textarea data-draft="paste${i}" class="ta" rows="3" placeholder="Pegá acá la respuesta de Claude"></textarea>
         <div class="seg">${IDS.map((id) => `<label><input type="radio" name="jw" value="${id}" data-draft="jw${i}${id}"><span>${PEOPLE[id].name}</span></label>`).join('')}</div>
-        <textarea data-draft="just${i}" class="ta" rows="5" placeholder="Justificación de Claude"></textarea>
-        <button class="btn gold" data-act="verdict">Registrar el fallo</button></div>`
-        : '<p class="muted center">El administrador está consultando al Jurado Supremo…</p>'}
+        <textarea data-draft="just${i}" class="ta" rows="5" placeholder="Por qué gana (lo que dijo Claude)"></textarea>
+        <button class="btn gold" data-act="verdict">Cargar el fallo</button></div>`
+        : '<p class="muted center">Claude está deliberando…</p>'}
     </section>`;
   }
 
   if (g.phase === 'ready') {
     return `<section>${head}
       <div class="ready-card"><div class="env">✉️</div><h3>Votación cerrada</h3>
-      <p class="muted">${r.method === 'jury' ? 'El Jurado Supremo ya emitió su fallo. ' : ''}El sobre está sellado. El ganador se revelará en ambos celulares al mismo tiempo.</p></div>
+      <p class="muted">${r.method === 'jury' ? 'El jurado ya decidió. ' : ''}El sobre está cerrado. Se revela en los dos celus al mismo tiempo.</p></div>
       ${voteStatus(i)}
-      ${admin ? `<div class="admin-box"><div class="lbl">Administrador</div><button class="btn gold xl pulse" data-act="reveal">Revelar ganador</button></div>`
-        : '<p class="muted center">Esperando que el administrador abra el sobre…</p>'}
+      ${admin ? `<div class="admin-box"><div class="lbl">Solo vos ves esto</div><button class="btn gold xl pulse" data-act="reveal">Revelar ganador</button></div>`
+        : '<p class="muted center">Esperando que se abra el sobre…</p>'}
     </section>`;
   }
 
@@ -609,10 +609,10 @@ function viewLive() {
     return `<section>${head}
       <div class="winner-card"><div class="lbl gold-t">GANADOR</div>${photoHTML(w, 'ph-lg glow')}<div class="w-name">${PEOPLE[w].name}</div>${resultBadge(i)}
         ${r.method === 'jury' && r.justification ? `<div class="rv-just"><div class="lbl">Fallo del Jurado Supremo</div><p>${esc(r.justification)}</p></div>` : ''}
-        <button class="btn ghost sm" data-act="replay" data-i="${i}">Ver la revelación otra vez</button></div>
-      ${admin ? `<div class="admin-box"><div class="lbl">Administrador</div>
-        <button class="btn gold xl" data-act="next">${pending < 0 ? 'Ir a la ceremonia de cierre' : 'Siguiente categoría →'}</button></div>`
-        : `<p class="muted center">${pending < 0 ? 'Se viene la ceremonia de cierre…' : 'Esperando la siguiente categoría…'}</p>`}
+        <button class="btn ghost sm" data-act="replay" data-i="${i}">Verlo de nuevo</button></div>
+      ${admin ? `<div class="admin-box"><div class="lbl">Solo vos ves esto</div>
+        <button class="btn gold xl" data-act="next">${pending < 0 ? 'Ir a la ceremonia de cierre' : 'Siguiente premio'}</button></div>`
+        : `<p class="muted center">${pending < 0 ? 'Se viene el cierre…' : 'Esperando el próximo premio…'}</p>`}
     </section>`;
   }
   return '';
@@ -633,18 +633,18 @@ function viewFinal() {
     <div class="eyebrow">CEREMONIA DE CIERRE</div>
     <h1 class="final-title">LOS GRANDES GANADORES DE LA NOCHE</h1>
     <div class="podium">${ranking.map((id, k) => `<div class="pod ${!tieAll && k === 0 ? 'first' : ''}">
-        <div class="pod-place">${tieAll ? '1.º · empate' : k === 0 ? '1.º puesto' : '2.º puesto'}</div>
+        <div class="pod-place">${tieAll ? 'Empatados' : k === 0 ? 'Ganador/a' : 'Segundo puesto'}</div>
         ${photoHTML(id, k === 0 || tieAll ? 'ph-lg glow' : 'ph-md')}<div class="pod-name">${PEOPLE[id].name}</div>
         <div class="pod-count"><b>${t[id].length}</b> ${t[id].length === 1 ? 'premio' : 'premios'}</div></div>`).join('')}</div>
-    ${tieAll ? '<p class="center gold-t">¡Empate histórico! Los dos se llevan la noche.</p>' : `<p class="center gold-t">¡${PEOPLE[ranking[0]].name} es la gran estrella de la noche!</p>`}
+    ${tieAll ? '<p class="center gold-t">Empate total. Ganaron los dos.</p>' : `<p class="center gold-t">${PEOPLE[ranking[0]].name} la rompió esta noche.</p>`}
     <div class="final-cols">${IDS.map((id) => `<div class="fcol"><h3>${PEOPLE[id].name} · ${t[id].length}</h3>
-      ${t[id].length ? `<ul>${t[id].map((i) => `<li>${CATS[i].icon} ${esc(CATS[i].name)}</li>`).join('')}</ul>` : '<p class="muted small">Ningún premio esta vez.</p>'}</div>`).join('')}</div>
+      ${t[id].length ? `<ul>${t[id].map((i) => `<li>${CATS[i].icon} ${esc(CATS[i].name)}</li>`).join('')}</ul>` : '<p class="muted small">Esta vez no ligó nada.</p>'}</div>`).join('')}</div>
     <h2 class="sec-title">Los ${N} premios</h2>
     <div class="wgrid">${CATS.map((c, i) => { const w = res(i).winner; return `<div class="wcell" style="animation-delay:${i * 90}ms" data-act="detail" data-i="${i}">
         ${w ? photoHTML(w, 'ph-sm') : '<div class="ph ph-empty ph-sm"><span>?</span></div>'}
         <div><div class="wc-num">#${i + 1}</div><div class="wc-name">${esc(c.name)}</div><div class="wc-win">${w ? PEOPLE[w].name : '—'}${res(i).method === 'jury' ? ' ⚖️' : ''}</div></div></div>`; }).join('')}</div>
     <div class="stack"><button class="btn gold" data-act="nav" data-view="history">Ver todos los resultados</button>
-    <button class="btn outline" data-act="celebrate">Celebrar otra vez</button></div>
+    <button class="btn outline" data-act="celebrate">Más papelitos</button></div>
   </section>`;
 }
 
@@ -656,8 +656,8 @@ function viewHistory() {
     return `<section>${`<div class="cat-head"><div class="cat-num">CATEGORÍA ${i + 1} DE ${N}</div><div class="cat-icon">${CATS[i].icon}</div><h1 class="cat-name">${esc(CATS[i].name)}</h1></div>`}
       <div class="winner-card"><div class="lbl gold-t">GANADOR</div>${photoHTML(r.winner, 'ph-lg glow')}<div class="w-name">${PEOPLE[r.winner].name}</div>${resultBadge(i)}
       ${r.method === 'jury' && r.justification ? `<div class="rv-just"><div class="lbl">Fallo del Jurado Supremo</div><p>${esc(r.justification)}</p></div>` : ''}
-      <button class="btn ghost sm" data-act="replay" data-i="${i}">Ver la revelación otra vez</button></div>
-      <button class="btn outline" data-act="detail-close">← Volver a resultados</button></section>`;
+      <button class="btn ghost sm" data-act="replay" data-i="${i}">Verlo de nuevo</button></div>
+      <button class="btn outline" data-act="detail-close">Volver</button></section>`;
   }
   const t = tally();
   return `<section><div class="eyebrow">PALMARÉS</div><h1 class="title">Resultados</h1>
@@ -666,54 +666,54 @@ function viewHistory() {
       const r = res(i); const cur = i === g.index && g.phase !== 'final' && g.phase !== 'lobby';
       let status = '<span class="st">Pendiente</span>';
       if (r.revealed) status = `<span class="st win">${PEOPLE[r.winner].name}${r.method === 'jury' ? ' ⚖️' : ''}</span>`;
-      else if (cur) status = `<span class="st live">● En curso</span>`;
+      else if (cur) status = `<span class="st live">● Ahora</span>`;
       return `<button class="hrow ${r.revealed ? 'rev' : ''}" ${r.revealed ? `data-act="detail" data-i="${i}"` : ''}>
         <span class="hnum">${i + 1}</span><span class="hico">${c.icon}</span><span class="hname">${esc(c.name)}</span>${status}</button>`;
     }).join('')}</div>
-    ${g.phase === 'final' ? '<button class="btn gold" data-act="nav" data-view="live">Ver la ceremonia de cierre</button>' : ''}</section>`;
+    ${g.phase === 'final' ? '<button class="btn gold" data-act="nav" data-view="live">Ver el cierre</button>' : ''}</section>`;
 }
 
 function viewPhotos() {
   return `<section><div class="eyebrow">NOMINADOS</div><h1 class="title">Fotos</h1>
-    <p class="muted">Las fotos se ven en los dos celulares: en la votación, en las revelaciones y en el resumen final. Se comprimen automáticamente.</p>
+    <p class="muted">Las fotos aparecen en los dos celus: al votar, al revelar y en el cierre.</p>
     <div class="photo-grid">${IDS.map((id) => `<div class="photo-slot">${photoHTML(id, 'ph-lg')}<b>${PEOPLE[id].name}</b>
-      <label class="btn outline sm">${S.photos[id] ? 'Cambiar foto' : 'Cargar foto'}<input type="file" accept="image/*" data-act="photo" data-id="${id}" hidden></label>
-      ${S.photos[id] ? `<button class="btn ghost sm" data-act="photo-del" data-id="${id}">Quitar</button>` : ''}</div>`).join('')}</div></section>`;
+      <label class="btn outline sm">${S.photos[id] ? 'Cambiar' : 'Subir foto'}<input type="file" accept="image/*" data-act="photo" data-id="${id}" hidden></label>
+      ${S.photos[id] ? `<button class="btn ghost sm" data-act="photo-del" data-id="${id}">Sacar</button>` : ''}</div>`).join('')}</div></section>`;
 }
 
 function viewAdmin() {
   const g = S.gala;
   if (!isAdmin()) {
-    return `<section><div class="eyebrow">CONTROL</div><h1 class="title">Panel de administración</h1>
-      <div class="card"><p class="muted">El panel es exclusivo de quien creó la gala. Si sos el administrador y estás en otro dispositivo, ingresá el PIN de administración.</p>
+    return `<section><div class="eyebrow">CONTROL</div><h1 class="title">Panel de control</h1>
+      <div class="card"><p class="muted">Esto es solo para el que armó la gala. Si sos vos y cambiaste de celu, poné el PIN.</p>
       <input class="code-input" data-draft="pin" inputmode="numeric" maxlength="4" placeholder="PIN">
-      <button class="btn gold" data-act="unlock">Desbloquear</button></div></section>`;
+      <button class="btn gold" data-act="unlock">Entrar</button></div></section>`;
   }
-  const phaseLbl = { lobby: 'Sala de espera', voting: 'Votación abierta', tie: 'Empate: esperando fallo', ready: 'Lista para revelar', revealed: 'Ganador revelado', final: 'Ceremonia de cierre' }[g.phase];
+  const phaseLbl = { lobby: 'Sala de espera', voting: 'Votando', tie: 'Empate, decide Claude', ready: 'Lista para revelar', revealed: 'Ya se reveló', final: 'Cierre' }[g.phase];
   const v = votesOf(g.index);
   let main = '';
-  if (g.phase === 'lobby') main = `<button class="btn gold" data-act="start">Iniciar la gala</button>`;
+  if (g.phase === 'lobby') main = `<button class="btn gold" data-act="start">Arrancar la gala</button>`;
   else if (g.phase === 'voting') main = `<button class="btn gold" data-act="close" ${v.ines && v.santino ? '' : 'disabled'}>Cerrar votación</button>`;
-  else if (g.phase === 'tie') main = `<button class="btn gold" data-act="nav" data-view="live">Resolver empate</button>`;
+  else if (g.phase === 'tie') main = `<button class="btn gold" data-act="nav" data-view="live">Ir al desempate</button>`;
   else if (g.phase === 'ready') main = `<button class="btn gold" data-act="reveal">Revelar ganador</button>`;
-  else if (g.phase === 'revealed') main = `<button class="btn gold" data-act="next">${firstPending(g) < 0 ? 'Ir a la ceremonia de cierre' : 'Siguiente categoría →'}</button>`;
-  return `<section><div class="eyebrow">CONTROL</div><h1 class="title">Panel de administración</h1>
-    <div class="card"><div class="kv"><span>Estado</span><b>${phaseLbl}</b></div>
-      ${g.phase !== 'lobby' && g.phase !== 'final' ? `<div class="kv"><span>Categoría actual</span><b>${g.index + 1}. ${esc(CATS[g.index].name)}</b></div>` : ''}
-      <div class="kv"><span>PIN de administración</span><b>${esc(g.adminPin)}</b></div>
+  else if (g.phase === 'revealed') main = `<button class="btn gold" data-act="next">${firstPending(g) < 0 ? 'Ir a la ceremonia de cierre' : 'Siguiente premio'}</button>`;
+  return `<section><div class="eyebrow">CONTROL</div><h1 class="title">Panel de control</h1>
+    <div class="card"><div class="kv"><span>Ahora</span><b>${phaseLbl}</b></div>
+      ${g.phase !== 'lobby' && g.phase !== 'final' ? `<div class="kv"><span>Premio actual</span><b>${g.index + 1}. ${esc(CATS[g.index].name)}</b></div>` : ''}
+      <div class="kv"><span>PIN (anotalo)</span><b>${esc(g.adminPin)}</b></div>
       ${g.phase !== 'lobby' && g.phase !== 'final' ? voteStatus(g.index) : ''}
       ${main}</div>
-    <h2 class="sec-title">Categorías</h2>
+    <h2 class="sec-title">Premios</h2>
     <div class="hist">${CATS.map((c, i) => {
       const r = res(i); const cur = i === g.index && !['lobby', 'final'].includes(g.phase);
       const st = r.revealed ? `Ganó ${PEOPLE[r.winner].name}` : cur ? phaseLbl : 'Pendiente';
       const canReset = r.revealed || (cur && (r.votes || g.phase !== 'voting'));
       return `<div class="hrow adm"><span class="hnum">${i + 1}</span><span class="hname">${esc(c.name)}<small>${st}</small></span>
-        ${canReset ? `<button class="btn ghost xs" data-act="reset-cat" data-i="${i}">Reiniciar</button>` : ''}</div>`;
+        ${canReset ? `<button class="btn ghost xs" data-act="reset-cat" data-i="${i}">Rehacer</button>` : ''}</div>`;
     }).join('')}</div>
-    <div class="danger-zone"><div class="lbl">Zona de peligro</div>
-      <button class="btn danger" data-act="reset-gala">Reiniciar toda la gala</button>
-      <p class="muted small">Borra todos los votos y resultados. Se conservan las fotos y los participantes.</p></div>
+    <div class="danger-zone"><div class="lbl">Cuidado</div>
+      <button class="btn danger" data-act="reset-gala">Arrancar de cero</button>
+      <p class="muted small">Borra todos los votos. Las fotos y los participantes quedan.</p></div>
   </section>`;
 }
 
@@ -732,7 +732,7 @@ $app.addEventListener('click', async (e) => {
     case 'join': {
       saveDrafts();
       const code = (drafts.joincode || '').trim().toUpperCase();
-      if (code.length < 4) { toast('Ingresá el código completo', 'err'); return; }
+      if (code.length < 4) { toast('Poné el código completo', 'err'); return; }
       openGala(code); break;
     }
     case 'retry': subscribe(S.code); render(true); break;
@@ -748,43 +748,43 @@ $app.addEventListener('click', async (e) => {
     case 'detail': S.view = 'history'; S.detail = i; render(true); window.scrollTo(0, 0); break;
     case 'detail-close': S.detail = null; render(true); break;
     case 'celebrate': confettiRain(4000); break;
-    case 'copy': toast((await copyText(el.dataset.text)) ? 'Link copiado' : 'No se pudo copiar', ''); break;
+    case 'copy': toast((await copyText(el.dataset.text)) ? 'Link copiado, mandáselo' : 'No se pudo copiar', ''); break;
     case 'share': {
       const link = el.dataset.link;
       if (navigator.share) { try { await navigator.share({ title: 'Inés & Santino Awards', text: '¡Entrá a la gala! 🏆', url: link }); } catch {} }
       else toast((await copyText(link)) ? 'Link copiado' : 'No se pudo copiar');
       break;
     }
-    case 'copy-tie': toast((await copyText(tieContext(S.gala.index))) ? 'Contexto copiado. Pegalo en tu chat con Claude' : 'No se pudo copiar', 'ok'); break;
+    case 'copy-tie': toast((await copyText(tieContext(S.gala.index))) ? 'Copiado. Ahora pegalo en el chat con Claude' : 'No se pudo copiar', 'ok'); break;
     case 'verdict': {
       saveDrafts();
       const ix = S.gala.index;
       const w = IDS.find((x) => $app.querySelector(`input[name="jw"][value="${x}"]`)?.checked);
       const just = drafts['just' + ix] || '';
-      if (!w) { toast('Elegí al ganador del desempate', 'err'); return; }
-      if (!just.trim()) { toast('Cargá la justificación de Claude', 'err'); return; }
-      const ok = await confirmDialog('Registrar fallo', `Ganador por desempate: ${PEOPLE[w].name}. ¿Confirmás?`, 'Registrar');
+      if (!w) { toast('Falta elegir quién gana', 'err'); return; }
+      if (!just.trim()) { toast('Falta pegar lo que dijo Claude', 'err'); return; }
+      const ok = await confirmDialog('¿Confirmamos?', `El jurado supremo le da el premio a ${PEOPLE[w].name}.`, 'Dale');
       if (ok) await submitVerdict(w, just);
       break;
     }
-    case 'photo-del': if (await confirmDialog('Quitar foto', `¿Quitar la foto de ${PEOPLE[id].name}?`, 'Quitar', true)) {
-      try { await setDoc(doc(db, 'galas', 'FOTOS', 'photos', id), { data: null }); } catch { toast('Error de conexión', 'err'); }
+    case 'photo-del': if (await confirmDialog('¿Sacamos la foto?', `Se borra la foto de ${PEOPLE[id].name}.`, 'Sacar', true)) {
+      try { await setDoc(doc(db, 'galas', 'FOTOS', 'photos', id), { data: null }); } catch { toast('Se cortó la conexión', 'err'); }
     } break;
     case 'unlock': {
       saveDrafts();
-      if ((drafts.pin || '').trim() === S.gala.adminPin) { LS.set(S.code + ':pin', S.gala.adminPin); toast('Panel desbloqueado', 'ok'); render(true); }
-      else toast('PIN incorrecto', 'err');
+      if ((drafts.pin || '').trim() === S.gala.adminPin) { LS.set(S.code + ':pin', S.gala.adminPin); toast('Adentro, sos el admin', 'ok'); render(true); }
+      else toast('Ese PIN no es', 'err');
       break;
     }
     case 'reset-cat':
-      if (await confirmDialog('Reiniciar categoría', `Se borrarán los votos y el resultado de "${CATS[i].name}" y la gala volverá a esa categoría. ¿Seguro?`, 'Reiniciar', true)) {
-        if (await resetCategory(i)) { toast('Categoría reiniciada'); S.view = 'live'; render(true); }
+      if (await confirmDialog('¿Rehacemos esta?', `Se borran los votos de "${CATS[i].name}" y se vuelve a votar.`, 'Dale, de nuevo', true)) {
+        if (await resetCategory(i)) { toast('Listo, categoría desde cero'); S.view = 'live'; render(true); }
       }
       break;
     case 'reset-gala':
-      if (await confirmDialog('Reiniciar TODA la gala', `Se borrarán todos los votos y resultados de las ${N} categorías. Esta acción no se puede deshacer.`, 'Sí, reiniciar todo', true)) {
-        if (await confirmDialog('¿Estás completamente seguro?', 'Última confirmación: la gala vuelve a la sala de espera.', 'Reiniciar', true)) {
-          if (await resetGala()) { toast('Gala reiniciada'); S.view = 'live'; render(true); }
+      if (await confirmDialog('¿Arrancamos de cero?', `Se borran todos los votos y resultados de las ${N} categorías. No hay vuelta atrás.`, 'Sí, borrar todo', true)) {
+        if (await confirmDialog('¿Posta?', 'Última chance: la gala vuelve a la sala de espera.', 'Sí, posta', true)) {
+          if (await resetGala()) { toast('Listo, gala desde cero'); S.view = 'live'; render(true); }
         }
       }
       break;
@@ -803,7 +803,7 @@ $app.addEventListener('input', (e) => {
     const p = parseVerdict(el.value);
     if (p.winner) { const r = $app.querySelector(`input[name="jw"][value="${p.winner}"]`); if (r) { r.checked = true; saveDrafts(); } }
     if (p.justification) { const ta = $app.querySelector(`[data-draft="just${S.gala.index}"]`); if (ta) { ta.value = p.justification; drafts['just' + S.gala.index] = ta.value; } }
-    if (p.winner || p.justification) toast('Veredicto detectado', 'ok');
+    if (p.winner || p.justification) toast('Listo, ya leí lo que dijo Claude', 'ok');
   }
   if (el.dataset.draft === 'joincode') el.value = el.value.toUpperCase();
 });

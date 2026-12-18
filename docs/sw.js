@@ -1,7 +1,7 @@
 // Service worker: red primero (para tener siempre la última versión), caché como respaldo.
-const CACHE = 'isa-mxt2or76';
+const CACHE = 'isa-mxt30ilp';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './app.js?v=mxt2or76', './app.css?v=mxt2or76', './manifest.webmanifest'])).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './app.js?v=mxt30ilp', './app.css?v=mxt30ilp', './manifest.webmanifest'])).catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
