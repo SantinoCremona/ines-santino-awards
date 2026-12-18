@@ -62,7 +62,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   await B.click('[data-act="vote"][data-id="ines"]'); await ok(B);
   await B.waitForSelector('.voted-card');
   await A.waitForFunction(() => document.querySelectorAll('.vs.yes').length === 1);
-  assert((await A.textContent('.vstatus')).includes('Ya votó'), 'Santino ve que Inés ya votó');
+  assert((await A.textContent('.vstatus')).includes('Votó'), 'Santino ve que Inés ya votó');
   assert(await A.$('[data-act="close"][disabled]'), 'cerrar deshabilitado hasta que voten los dos');
   await A.click('[data-act="vote"][data-id="ines"]'); await ok(A);
   await A.waitForSelector('[data-act="close"]:not([disabled])');

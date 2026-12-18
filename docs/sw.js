@@ -1,7 +1,7 @@
 // Service worker: red primero (para tener siempre la última versión), caché como respaldo.
-const CACHE = 'isa-mxsz58qg';
+const CACHE = 'isa-mxt2or76';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './app.js?v=mxsz58qg', './app.css?v=mxsz58qg', './manifest.webmanifest'])).catch(() => {}));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './app.js?v=mxt2or76', './app.css?v=mxt2or76', './manifest.webmanifest'])).catch(() => {}));
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
