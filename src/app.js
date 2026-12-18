@@ -17,11 +17,14 @@ const CATS = [
   { name: 'Al que más le cuesta levantarse', icon: '😴' },
   { name: 'El más expresivo/cariñoso', icon: '💞' },
   { name: 'El que más distrae viendo película', icon: '🎬' },
-  { name: 'El más suelto con el frío del otro', icon: '🥶' },
+  { name: 'El más suelto con flia del otro', icon: '👨‍👩‍👧' },
   { name: 'El que propone mejores planes', icon: '🗺️' },
   { name: 'El más pene', icon: '🙃' },
   { name: 'Mejores chistes', icon: '🃏' },
   { name: 'Mejor carta', icon: '💌' },
+  { name: 'El que más se enoja', icon: '😤' },
+  { name: 'El que más se zarpa con los stickers', icon: '🤪' },
+  { name: 'El que más resuelve', icon: '🛠️' },
 ];
 const N = CATS.length;
 const IDS = ['ines', 'santino'];
@@ -124,7 +127,7 @@ function subscribe(code) {
     onGalaChange();
   }, (err) => { console.error(err); S.connError = true; S.loading = false; render(true); }));
   for (const id of IDS) {
-    unsubs.push(onSnapshot(doc(db, 'galas', code, 'photos', id), (snap) => {
+    unsubs.push(onSnapshot(doc(db, 'photos', id), (snap) => {
       S.photos[id] = snap.exists() ? snap.data().data : null;
       render();
     }, (err) => console.error(err)));
@@ -300,7 +303,7 @@ async function uploadPhoto(id, file) {
   try {
     toast('Subiendo foto…');
     const data = await compressImage(file);
-    await setDoc(doc(db, 'galas', S.code, 'photos', id), { data, at: serverTimestamp() });
+    await setDoc(doc(db, 'photos', id), { data, at: serverTimestamp() });
     toast('Foto actualizada ✨', 'ok');
   } catch (e) { console.error(e); toast('No se pudo cargar la foto. Probá con otra imagen.', 'err'); }
 }
@@ -486,7 +489,7 @@ function viewHome() {
   return `<div class="center-screen home">
     ${brand('lg')}
     <div class="home-trophy">${TROPHY}</div>
-    <p class="tagline">La noche más esperada del año.<br>12 categorías. 2 nominados. 1 jurado supremo.</p>
+    <p class="tagline">La noche más esperada del año.<br>${N} categorías. 2 nominados. 1 jurado supremo.</p>
     <div class="stack">
       ${last ? `<button class="btn gold" data-act="continue" data-code="${esc(last)}">Continuar gala ${esc(last)}</button>` : ''}
       <button class="btn ${last ? 'outline' : 'gold'}" data-act="home-create">Crear nueva gala</button>
@@ -510,7 +513,7 @@ function shell(inner) {
   return `<header class="top">
       <div class="top-row"><div class="logo">I<span>&amp;</span>S <b>AWARDS</b></div>
       <div class="top-right"><span class="me">${PEOPLE[S.me].name}${admin ? ' · admin' : ''}</span><span class="chip-code sm">${esc(S.code)}</span></div></div>
-      ${showProg ? `<div class="prog"><div class="prog-lbl">CATEGORÍA ${g.index + 1} DE ${N}</div><div class="prog-dots">${CATS.map((_, i) => `<i class="${res(i).revealed ? 'done' : ''} ${i === g.index ? 'cur' : ''}"></i>`).join('')}</div></div>` : ''}
+      ${showProg ? `<div class="prog"><div class="prog-lbl">CATEGORÍA ${g.index + 1} DE ${N}</div><div class="prog-dots" style="grid-template-columns:repeat(${N},1fr)">${CATS.map((_, i) => `<i class="${res(i).revealed ? 'done' : ''} ${i === g.index ? 'cur' : ''}"></i>`).join('')}</div></div>` : ''}
     </header>
     <main class="main">${inner}</main>
     <nav class="tabbar">${nav.map(([v, ic, l]) => `<button class="${S.view === v ? 'on' : ''}" data-act="nav" data-view="${v}"><span>${ic}</span>${l}</button>`).join('')}</nav>`;
@@ -628,7 +631,7 @@ function viewFinal() {
     ${tieAll ? '<p class="center gold-t">¡Empate histórico! Los dos se llevan la noche.</p>' : `<p class="center gold-t">¡${PEOPLE[ranking[0]].name} es la gran estrella de la noche!</p>`}
     <div class="final-cols">${IDS.map((id) => `<div class="fcol"><h3>${PEOPLE[id].name} · ${t[id].length}</h3>
       ${t[id].length ? `<ul>${t[id].map((i) => `<li>${CATS[i].icon} ${esc(CATS[i].name)}</li>`).join('')}</ul>` : '<p class="muted small">Ningún premio esta vez.</p>'}</div>`).join('')}</div>
-    <h2 class="sec-title">Los 12 premios</h2>
+    <h2 class="sec-title">Los ${N} premios</h2>
     <div class="wgrid">${CATS.map((c, i) => { const w = res(i).winner; return `<div class="wcell" style="animation-delay:${i * 90}ms" data-act="detail" data-i="${i}">
         ${w ? photoHTML(w, 'ph-sm') : '<div class="ph ph-empty ph-sm"><span>?</span></div>'}
         <div><div class="wc-num">#${i + 1}</div><div class="wc-name">${esc(c.name)}</div><div class="wc-win">${w ? PEOPLE[w].name : '—'}${res(i).method === 'jury' ? ' ⚖️' : ''}</div></div></div>`; }).join('')}</div>
@@ -757,7 +760,7 @@ $app.addEventListener('click', async (e) => {
       break;
     }
     case 'photo-del': if (await confirmDialog('Quitar foto', `¿Quitar la foto de ${PEOPLE[id].name}?`, 'Quitar', true)) {
-      try { await setDoc(doc(db, 'galas', S.code, 'photos', id), { data: null }); } catch { toast('Error de conexión', 'err'); }
+      try { await setDoc(doc(db, 'photos', id), { data: null }); } catch { toast('Error de conexión', 'err'); }
     } break;
     case 'unlock': {
       saveDrafts();
@@ -771,7 +774,7 @@ $app.addEventListener('click', async (e) => {
       }
       break;
     case 'reset-gala':
-      if (await confirmDialog('Reiniciar TODA la gala', 'Se borrarán todos los votos y resultados de las 12 categorías. Esta acción no se puede deshacer.', 'Sí, reiniciar todo', true)) {
+      if (await confirmDialog('Reiniciar TODA la gala', `Se borrarán todos los votos y resultados de las ${N} categorías. Esta acción no se puede deshacer.`, 'Sí, reiniciar todo', true)) {
         if (await confirmDialog('¿Estás completamente seguro?', 'Última confirmación: la gala vuelve a la sala de espera.', 'Reiniciar', true)) {
           if (await resetGala()) { toast('Gala reiniciada'); S.view = 'live'; render(true); }
         }

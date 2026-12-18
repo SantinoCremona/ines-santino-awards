@@ -38,7 +38,11 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
 
   console.log('3. Foto');
   await A.click('[data-act="nav"][data-view="photos"]');
-  await A.setInputFiles('input[data-id="ines"]', '/home/user/ines-santino-awards/src/icons/icon-512.png');
+  await A.setInputFiles('input[data-id="ines"]', '/home/user/ines-santino-awards/private/ines.jpg');
+  await A.waitForSelector('.photo-slot img');
+  await A.setInputFiles('input[data-id="santino"]', '/home/user/ines-santino-awards/private/santino.jpg');
+  await A.waitForFunction(() => document.querySelectorAll('.photo-slot img').length === 2);
+  await A.screenshot({ path: SHOTS + '03b-photos.png' });
   await B.waitForSelector('.ph img', { timeout: 10000 });
   assert(true, 'la foto llega al otro celular');
   await A.click('[data-act="nav"][data-view="live"]');
@@ -49,7 +53,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   await B.screenshot({ path: SHOTS + '04-intro.png' });
   await dismissIntro(A); await dismissIntro(B);
   assert((await A.textContent('.cat-name')).includes('Más gracioso'), 'categoría 1 visible');
-  assert((await A.textContent('.prog-lbl')).includes('CATEGORÍA 1 DE 12'), 'indicador de progreso');
+  assert((await A.textContent('.prog-lbl')).includes('CATEGORÍA 1 DE 15'), 'indicador de progreso');
   await B.screenshot({ path: SHOTS + '05-vote.png' });
   await B.click('[data-act="vote"][data-id="ines"]'); await ok(B);
   await B.waitForSelector('.voted-card');
@@ -100,7 +104,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   await A.click('.rv-close'); await B.click('.rv-close');
 
   console.log('7. Resto de categorías');
-  for (let i = 2; i < 12; i++) {
+  for (let i = 2; i < 15; i++) {
     await A.click('[data-act="next"]'); await dismissIntro(A); await dismissIntro(B);
     const w = i % 3 === 0 ? 'santino' : 'ines';
     await A.click(`[data-act="vote"][data-id="${w}"]`); await ok(A);
@@ -116,8 +120,8 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   await B.screenshot({ path: SHOTS + '12-final.png' }); await B.screenshot({ path: SHOTS + '13-final-full.png', fullPage: true });
   // Inés: c0, c2? i%3: i=3,6,9 santino → ines: 0,2,4,5,7,8,10,11 = 8; santino: 1,3,6,9 = 4
   const counts = await B.$$eval('.pod-count b', (els) => els.map((e) => e.textContent));
-  assert(counts[0] === '8' && counts[1] === '4', 'conteo final 8 vs 4: ' + counts);
-  assert(await B.$$eval('.wcell', (e) => e.length) === 12, '12 ganadores');
+  assert(counts[0] === '10' && counts[1] === '5', 'conteo final 10 vs 5: ' + counts);
+  assert(await B.$$eval('.wcell', (e) => e.length) === 15, '15 ganadores');
 
   console.log('8. Historial y admin');
   await B.click('[data-act="nav"][data-view="history"]'); await B.screenshot({ path: SHOTS + '14-history.png', fullPage: true });
