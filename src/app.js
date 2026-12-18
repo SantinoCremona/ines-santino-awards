@@ -128,7 +128,7 @@ function subscribe(code) {
     onGalaChange();
   }, (err) => { console.error(err); S.connError = true; S.loading = false; render(true); }));
   for (const id of IDS) {
-    unsubs.push(onSnapshot(doc(db, 'photos', id), (snap) => {
+    unsubs.push(onSnapshot(doc(db, 'galas', 'FOTOS', 'photos', id), (snap) => {
       S.photos[id] = snap.exists() ? snap.data().data : null;
       render();
     }, (err) => console.error(err)));
@@ -304,7 +304,7 @@ async function uploadPhoto(id, file) {
   try {
     toast('Subiendo foto…');
     const data = await compressImage(file);
-    await setDoc(doc(db, 'photos', id), { data, at: serverTimestamp() });
+    await setDoc(doc(db, 'galas', 'FOTOS', 'photos', id), { data, at: serverTimestamp() });
     toast('Foto actualizada ✨', 'ok');
   } catch (e) { console.error(e); toast('No se pudo cargar la foto. Probá con otra imagen.', 'err'); }
 }
@@ -761,7 +761,7 @@ $app.addEventListener('click', async (e) => {
       break;
     }
     case 'photo-del': if (await confirmDialog('Quitar foto', `¿Quitar la foto de ${PEOPLE[id].name}?`, 'Quitar', true)) {
-      try { await setDoc(doc(db, 'photos', id), { data: null }); } catch { toast('Error de conexión', 'err'); }
+      try { await setDoc(doc(db, 'galas', 'FOTOS', 'photos', id), { data: null }); } catch { toast('Error de conexión', 'err'); }
     } break;
     case 'unlock': {
       saveDrafts();

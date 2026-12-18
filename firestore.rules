@@ -1,16 +1,16 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Solo las galas y las fotos de los nominados son accesibles. Cualquier otra ruta queda bloqueada.
-    match /photos/{who} {
-      allow read: if true;
-      allow write: if who in ['ines', 'santino'];
-    }
+    // Solo la colección de galas es accesible. Las fotos de los nominados viven en galas/FOTOS/photos/{ines|santino}.
     match /galas/{code} {
       allow read: if true;
       allow create, update: if code.size() >= 4 && code.size() <= 8
                             && request.resource.data.keys().hasAll(['phase', 'index']);
       allow delete: if false;
+      match /photos/{who} {
+        allow read: if true;
+        allow write: if who in ['ines', 'santino'];
+      }
     }
   }
 }
