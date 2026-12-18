@@ -1,12 +1,14 @@
 const { chromium } = require('playwright');
 const SHOTS = '/tmp/claude-0/s/007245284580/scratchpad/shots/';
 const URL = 'http://localhost:5173/';
+const PROD = !!process.env.PROD; // contra el Firebase real
+const Q1 = PROD ? '?prod' : '', Q2 = PROD ? '&prod' : '';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let errors = [];
 function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  ✓', m); }
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch(PROD ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } } : {});
   const mk = async (name) => {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, hasTouch: true });
     const p = await ctx.newPage();
@@ -19,7 +21,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   const dismissIntro = async (p) => { await sleep(300); if (await p.$('#intro.show')) await p.click('#intro'); await sleep(600); };
 
   console.log('1. Crear gala');
-  await A.goto(URL); await A.screenshot({ path: SHOTS + '01-home.png' });
+  await A.goto(URL + Q1); await A.screenshot({ path: SHOTS + '01-home.png' });
   await A.click('[data-act="home-create"]'); await A.click('[data-act="create-as"][data-id="santino"]');
   await A.waitForSelector('.code-big');
   const code = (await A.textContent('.code-big')).trim();
@@ -27,7 +29,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   assert(await A.$('.qr svg'), 'QR visible');
 
   console.log('2. Inés entra con el link');
-  await B.goto(URL + '?g=' + code);
+  await B.goto(URL + '?g=' + code + Q2);
   await B.waitForSelector('[data-act="pick"]'); await B.screenshot({ path: SHOTS + '02-pick.png' });
   await B.click('[data-act="pick"][data-id="ines"]');
   await B.waitForSelector('.lobby');
@@ -36,6 +38,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   assert(!(await B.$('[data-act="start"]')), 'Inés no tiene botón de iniciar');
   await A.screenshot({ path: SHOTS + '03-lobby.png' });
 
+  if (!process.env.SKIP_PHOTOS) {
   console.log('3. Foto');
   await A.click('[data-act="nav"][data-view="photos"]');
   await A.setInputFiles('input[data-id="ines"]', '/home/user/ines-santino-awards/private/ines.jpg');
@@ -46,6 +49,7 @@ function assert(c, m) { if (!c) throw new Error('ASSERT: ' + m); console.log('  
   await B.waitForSelector('.ph img', { timeout: 10000 });
   assert(true, 'la foto llega al otro celular');
   await A.click('[data-act="nav"][data-view="live"]');
+  }
 
   console.log('4. Iniciar y votar unánime (cat 1)');
   await A.click('[data-act="start"]');

@@ -35,12 +35,13 @@ const ck = (i) => 'c' + i; // clave de categoría en el mapa results
 /* ───────────────────────── Firebase ───────────────────────── */
 
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+const useEmu = isLocal && !new URLSearchParams(location.search).has('prod');
 const configured = !String(firebaseConfig.apiKey).startsWith('REEMPLAZAR');
 let db = null;
-if (configured || isLocal) {
-  const app = initializeApp(configured && !isLocal ? firebaseConfig : { apiKey: 'demo', projectId: 'demo-awards', appId: 'demo' });
+if (configured || useEmu) {
+  const app = initializeApp(useEmu ? { apiKey: 'demo', projectId: 'demo-awards', appId: 'demo' } : firebaseConfig);
   db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
-  if (isLocal && !new URLSearchParams(location.search).has('prod')) connectFirestoreEmulator(db, '127.0.0.1', 8080);
+  if (useEmu) connectFirestoreEmulator(db, '127.0.0.1', 8080);
 }
 
 /* ───────────────────────── Estado local ───────────────────────── */
@@ -202,7 +203,7 @@ async function createGala(me) {
       code = null;
     }
     if (!code) throw new Error('No se pudo crear');
-    history.replaceState(null, '', '?g=' + code);
+    history.replaceState(null, '', '?g=' + code + (isLocal && !useEmu ? '&prod' : ''));
     S.view = 'live';
     subscribe(code);
   } catch (e) {
@@ -802,7 +803,7 @@ $app.addEventListener('input', (e) => {
 
 function openGala(code) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
-  history.replaceState(null, '', '?g=' + code);
+  history.replaceState(null, '', '?g=' + code + (isLocal && !useEmu ? '&prod' : ''));
   S.view = 'live'; S.detail = null;
   subscribe(code); render(true);
 }

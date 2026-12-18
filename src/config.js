@@ -1,10 +1,9 @@
-// Configuración de Firebase (es pública por diseño: la seguridad la dan las reglas de Firestore).
-// Reemplazar con los datos de tu proyecto: Consola de Firebase → Configuración del proyecto → Tus apps → Web.
+// Configuración web de Firebase (pública por diseño: la seguridad la dan las reglas de Firestore).
 export const firebaseConfig = {
-  apiKey: "REEMPLAZAR",
-  authDomain: "REEMPLAZAR.firebaseapp.com",
-  projectId: "REEMPLAZAR",
-  storageBucket: "REEMPLAZAR.appspot.com",
-  messagingSenderId: "REEMPLAZAR",
-  appId: "REEMPLAZAR",
+  apiKey: "AIzaSyBhTN4Wa6DRchJH_w3t9F2ZIFpkRKRjSgw",
+  authDomain: "ines-santino-awards.firebaseapp.com",
+  projectId: "ines-santino-awards",
+  storageBucket: "ines-santino-awards.firebasestorage.app",
+  messagingSenderId: "1088645348475",
+  appId: "1:1088645348475:web:22da9fda673c3e866a76de",
 };
